@@ -16,7 +16,9 @@ import requests
 
 SUBSCRIPTION_KEY = os.environ["SEC_API_KEY"]
 BASE_URL = "https://api.sec.or.th"
-LOOKBACK_DAYS = 10
+LOOKBACK_DAYS = 14
+MAX_PAGES_PER_CALL = 300
+KEEP_OLD_ROWS_DAYS = 60   # แถวเก่าจากรอบก่อนที่ไม่ได้รับข้อมูลใหม่ จะเก็บไว้ไม่เกินกี่วัน
 PAGE_SIZE = 100
 MAX_RETRIES = 4
 
@@ -108,76 +110,157 @@ def build_fund_name(abbr, fund_class):
 
 
 def fetch_all_pages(path, params):
+    """ดึงทุกหน้าตาม next_cursor คืน (items, จำนวนหน้า) พร้อมกันวนซ้ำ"""
     items = []
     cursor = None
+    seen = set()
+    pages = 0
     while True:
         query = dict(params)
         if cursor:
             query["next_cursor"] = cursor
         data = call_api(path, query)
-        page_items = data.get("items") or []
-        items.extend(page_items)
+        pages += 1
+        items.extend(data.get("items") or [])
         cursor = data.get("next_cursor")
         if not cursor:
             break
-    return items
+        if cursor in seen or pages >= MAX_PAGES_PER_CALL:
+            print(f"  [warn] stop paging {path}: cursor repeated or too many pages")
+            break
+        seen.add(cursor)
+    return items, pages
+
+
+def load_previous_rows():
+    """อ่าน nav_latest.csv รอบก่อน ใช้เป็นค่าสำรองของกองที่รอบนี้ดึงไม่ได้"""
+    prev = {}
+    if not os.path.exists("nav_latest.csv"):
+        return prev
+    with open("nav_latest.csv", encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            try:
+                r["net_asset"] = float(r.get("net_asset") or 0)
+            except ValueError:
+                r["net_asset"] = 0
+            prev[(r["proj_id"], r["fund_name"])] = r
+    return prev
 
 
 def main():
+    debug = []
     print("Fetching fund profiles...")
-    profiles = fetch_all_pages("/v2/fund/general-info/profiles", {"page_size": PAGE_SIZE})
+    profiles, pg = fetch_all_pages("/v2/fund/general-info/profiles", {"page_size": PAGE_SIZE})
     profile_by_id = {p["proj_id"]: p for p in profiles if p.get("proj_id")}
-    print(f"  {len(profiles)} profiles fetched")
+    print(f"  {len(profiles)} profiles fetched ({pg} pages)")
+    debug.append(f"profiles={len(profiles)} pages={pg}")
 
-    end_date = date.today()
+    prev_rows = load_previous_rows()
+    prev_max = max((r["nav_date"] for r in prev_rows.values()), default="")
+
+    # ใช้วันตามเวลาไทย (runner ของ GitHub เป็น UTC)
+    end_date = datetime.now(ZoneInfo("Asia/Bangkok")).date()
     start_date = end_date - timedelta(days=LOOKBACK_DAYS)
-    print(f"Fetching NAV from {start_date} to {end_date}...")
-    nav_items = fetch_all_pages(
-        "/v2/fund/daily-info/nav",
-        {
-            "start_nav_date": start_date.isoformat(),
-            "end_nav_date": end_date.isoformat(),
-            "page_size": PAGE_SIZE,
-        },
-    )
-    print(f"  {len(nav_items)} NAV records fetched")
+    print(f"Fetching NAV day by day {start_date} .. {end_date}")
 
-    # เก็บเฉพาะ nav_date ล่าสุดต่อ (proj_id, fund_class_name)
+    # ดึงทีละวัน (แทนการดึงช่วง 10 วันรวดเดียว) ทำให้แต่ละ call เล็ก
+    # ไม่ถูกตัดท้าย และรู้ชัดว่าวันไหนมีข้อมูลจาก SEC เท่าไหร่
     latest = {}
-    for item in nav_items:
-        if not item.get("nav_date"):
-            continue
-        key = (item.get("proj_id"), item.get("fund_class_name"))
-        if key not in latest or item["nav_date"] > latest[key]["nav_date"]:
-            latest[key] = item
+    total_records = 0
+    d = start_date
+    while d <= end_date:
+        if d.weekday() < 5:  # เสาร์-อาทิตย์ไม่มี NAV
+            try:
+                items, pages = fetch_all_pages(
+                    "/v2/fund/daily-info/nav",
+                    {
+                        "start_nav_date": d.isoformat(),
+                        "end_nav_date": d.isoformat(),
+                        "page_size": PAGE_SIZE,
+                    },
+                )
+            except Exception as e:  # วันนี้ดึงไม่ได้ ข้ามไปวันอื่น ไม่ให้ทั้งงานล้ม
+                msg = f"{d} ERROR {e}"
+                print("  " + msg)
+                debug.append(msg)
+                d += timedelta(days=1)
+                continue
+            dates = sorted({i.get("nav_date") for i in items if i.get("nav_date")})
+            msg = f"{d} records={len(items)} pages={pages} nav_dates={dates[:3]}"
+            print("  " + msg)
+            debug.append(msg)
+            total_records += len(items)
+            for item in items:
+                if not item.get("nav_date"):
+                    continue
+                key = (item.get("proj_id"), item.get("fund_class_name"))
+                if key not in latest or item["nav_date"] > latest[key]["nav_date"]:
+                    latest[key] = item
+        d += timedelta(days=1)
+    print(f"  {total_records} NAV records fetched in total")
 
-    rows = []
+    new_rows = {}
     for (proj_id, fund_class), item in latest.items():
         profile = profile_by_id.get(proj_id, {})
         if profile.get("fund_status") != "Registered":
             continue
         abbr = profile.get("proj_abbr_name") or proj_id
         fund_name = build_fund_name(abbr, fund_class)
-        rows.append(
-            {
-                "fund_name": fund_name,
-                "nav_date": item.get("nav_date"),
-                "nav_value": item.get("last_val"),
-                "sell_price": item.get("sell_price"),
-                "buy_price": item.get("buy_price"),
-                "net_asset": item.get("net_asset") or 0,
-                "proj_id": proj_id,
-                "comp_name_th": profile.get("comp_name_th"),
-            }
-        )
+        new_rows[(proj_id, fund_name)] = {
+            "fund_name": fund_name,
+            "nav_date": item.get("nav_date"),
+            "nav_value": item.get("last_val"),
+            "sell_price": item.get("sell_price"),
+            "buy_price": item.get("buy_price"),
+            "net_asset": item.get("net_asset") or 0,
+            "proj_id": proj_id,
+            "comp_name_th": profile.get("comp_name_th"),
+        }
 
-    rows.sort(key=lambda r: r["fund_name"])
-    print(f"  {len(rows)} funds in final output")
+    # รวมกับรอบก่อน: กองที่รอบนี้ไม่ได้ข้อมูลใหม่ ให้คงค่าล่าสุดเดิมไว้
+    # (ไม่หายจากหน้าเว็บ) ยกเว้นแถวที่เก่าเกิน KEEP_OLD_ROWS_DAYS หรือกองที่
+    # ไม่ใช่ Registered แล้ว
+    cutoff = (end_date - timedelta(days=KEEP_OLD_ROWS_DAYS)).isoformat()
+    kept_old = 0
+    merged = dict(new_rows)
+    for key, r in prev_rows.items():
+        profile = profile_by_id.get(r["proj_id"], {})
+        if profile and profile.get("fund_status") != "Registered":
+            continue
+        if r["nav_date"] < cutoff:
+            continue
+        if key not in merged:
+            merged[key] = r
+            kept_old += 1
+        elif r["nav_date"] > merged[key]["nav_date"]:
+            merged[key] = r  # ของเดิมใหม่กว่า ไม่ให้ถอยหลัง
+
+    rows = sorted(merged.values(), key=lambda r: r["fund_name"])
+    new_max = max((r["nav_date"] for r in rows), default="")
+    summary = (
+        f"funds_new={len(new_rows)} kept_from_previous={kept_old} total={len(rows)} "
+        f"prev_max_nav_date={prev_max} new_max_nav_date={new_max}"
+    )
+    print(summary)
+    debug.append(summary)
+
+    # ถ้าดึงไม่ได้เลยสักวัน (เช่น API ล่มทั้งหมด) อย่าเขียนทับของเดิม
+    if not new_rows:
+        write_debug(debug)
+        raise SystemExit("No NAV data fetched from SEC at all - keeping previous files")
 
     write_csv(rows)
     updated_at_th = datetime.now(timezone.utc).astimezone(ZoneInfo("Asia/Bangkok"))
     write_html(rows, updated_at_th)
-    print("Done: nav_latest.csv, nav_latest.html")
+    write_debug(debug)
+    print("Done: nav_latest.csv, nav_latest.html, nav_debug.txt")
+
+
+def write_debug(lines):
+    ts = datetime.now(timezone.utc).astimezone(ZoneInfo("Asia/Bangkok"))
+    with open("nav_debug.txt", "w", encoding="utf-8") as f:
+        f.write(f"run at {ts:%Y-%m-%d %H:%M} (Bangkok)\n")
+        f.write("\n".join(lines) + "\n")
 
 
 def write_csv(rows):
