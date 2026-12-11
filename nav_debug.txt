@@ -1,14 +1,13 @@
-run at 2026-12-10 00:10 (Bangkok)
-profiles=11846 pages=119
-2026-11-26 records=961 pages=10 nav_dates=['2026-11-26']
-2026-11-27 records=0 pages=1 nav_dates=[]
-2026-11-30 records=0 pages=1 nav_dates=[]
-2026-12-01 records=0 pages=1 nav_dates=[]
-2026-12-02 records=0 pages=1 nav_dates=[]
-2026-12-03 records=0 pages=1 nav_dates=[]
-2026-12-04 records=0 pages=1 nav_dates=[]
+run at 2026-12-12 03:02 (Bangkok)
+profiles=11848 pages=119
+2026-11-30 records=3568 pages=36 nav_dates=['2026-11-30']
+2026-12-01 records=3496 pages=35 nav_dates=['2026-12-01']
+2026-12-02 records=3489 pages=35 nav_dates=['2026-12-02']
+2026-12-03 records=3484 pages=35 nav_dates=['2026-12-03']
+2026-12-04 records=3493 pages=35 nav_dates=['2026-12-04']
 2026-12-07 records=0 pages=1 nav_dates=[]
-2026-12-08 records=0 pages=1 nav_dates=[]
-2026-12-09 records=0 pages=1 nav_dates=[]
+2026-12-08 records=3055 pages=31 nav_dates=['2026-12-08']
+2026-12-09 records=1459 pages=15 nav_dates=['2026-12-09']
 2026-12-10 records=0 pages=1 nav_dates=[]
-funds_new=952 kept_from_previous=2482 total=3434 prev_max_nav_date=2026-11-26 new_max_nav_date=2026-11-26
+2026-12-11 records=0 pages=1 nav_dates=[]
+funds_new=3544 kept_from_previous=4 total=3548 prev_max_nav_date=2026-11-26 new_max_nav_date=2026-12-09
