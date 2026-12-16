@@ -246,8 +246,11 @@ def main():
 
     # ถ้าดึงไม่ได้เลยสักวัน (เช่น API ล่มทั้งหมด) อย่าเขียนทับของเดิม
     if not new_rows:
+        msg = "NO NEW NAV DATA from SEC in this window - keeping previous nav_latest files unchanged"
+        print(msg)
+        debug.append(msg)
         write_debug(debug)
-        raise SystemExit("No NAV data fetched from SEC at all - keeping previous files")
+        return
 
     write_csv(rows)
     updated_at_th = datetime.now(timezone.utc).astimezone(ZoneInfo("Asia/Bangkok"))
