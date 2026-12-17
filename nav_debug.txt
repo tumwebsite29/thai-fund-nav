@@ -1,15 +1,14 @@
-run at 2026-12-16 21:44 (Bangkok)
-profiles=11865 pages=119
-2026-12-02 records=0 pages=1 nav_dates=[]
-2026-12-03 records=0 pages=1 nav_dates=[]
-2026-12-04 records=0 pages=1 nav_dates=[]
+run at 2026-12-17 17:20 (Bangkok)
+profiles=11869 pages=119
+2026-12-03 records=3488 pages=35 nav_dates=['2026-12-03']
+2026-12-04 records=3500 pages=35 nav_dates=['2026-12-04']
 2026-12-07 records=0 pages=1 nav_dates=[]
-2026-12-08 records=0 pages=1 nav_dates=[]
-2026-12-09 records=0 pages=1 nav_dates=[]
+2026-12-08 records=3488 pages=35 nav_dates=['2026-12-08']
+2026-12-09 records=3477 pages=35 nav_dates=['2026-12-09']
 2026-12-10 records=0 pages=1 nav_dates=[]
-2026-12-11 records=0 pages=1 nav_dates=[]
-2026-12-14 records=0 pages=1 nav_dates=[]
-2026-12-15 records=0 pages=1 nav_dates=[]
+2026-12-11 records=3514 pages=36 nav_dates=['2026-12-11']
+2026-12-14 records=3070 pages=31 nav_dates=['2026-12-14']
+2026-12-15 records=1463 pages=15 nav_dates=['2026-12-15']
 2026-12-16 records=0 pages=1 nav_dates=[]
-funds_new=0 kept_from_previous=3563 total=3563 prev_max_nav_date=2026-12-14 new_max_nav_date=2026-12-14
-NO NEW NAV DATA from SEC in this window - keeping previous nav_latest files unchanged
+2026-12-17 records=0 pages=1 nav_dates=[]
+funds_new=3500 kept_from_previous=65 total=3565 prev_max_nav_date=2026-12-14 new_max_nav_date=2026-12-15
