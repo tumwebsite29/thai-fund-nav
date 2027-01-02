@@ -1,6 +1,5 @@
-run at 2027-01-01 18:42 (Bangkok)
+run at 2027-01-02 17:48 (Bangkok)
 profiles=11876 pages=119
-2026-12-18 records=3521 pages=36 nav_dates=['2026-12-18']
 2026-12-21 records=3499 pages=35 nav_dates=['2026-12-21']
 2026-12-22 records=3501 pages=36 nav_dates=['2026-12-22']
 2026-12-23 records=3480 pages=35 nav_dates=['2026-12-23']
